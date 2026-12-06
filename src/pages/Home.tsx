@@ -12,22 +12,22 @@ import {
 
 
 const stats = [
-  { number: "156", label: "Comidas servidas al año" },
-  { number: "2", label: "Comedores comunitarios" },
-  { number: "9", label: "Voluntarios activos" },
-  { number: "100%", label: "De lo donado va a la causa" },
+  { number: "50", label: "Almuerzos al año" },
+  { number: "50", label: "Desayunos al año" },
+  { number: "110", label: "Meriendas al año" },
+  { number: "10", label: "Voluntarios" },
 ]
 
 const ways = [
   {
-    icon: <HeartIcon size={26} />,
-    title: "Doná",
-    text: "Con $15.000 asegurás comidas calientes para los niños durante una semana entera.",
-  },
-  {
     icon: <UsersIcon size={26} />,
     title: "Sumate como voluntario",
     text: "Sumá tus manos a un equipo que reparte esperanza cada semana.",
+  },
+  {
+    icon: <HeartIcon size={26} />,
+    title: "Doná",
+    text: "Con $15.000 tu aporte ayuda a hacer una compra precisa de recursos necesarios.",
   },
   {
     icon: <TruckIcon size={26} />,
@@ -44,18 +44,18 @@ export default function Home() {
         <div className="container section">
           <div className="row align-items-center g-5" style={{marginTop: "-6rem"}}>
             <div className="col-lg-6">
-              <p className="mqa-hero-eyebrow mb-3">Juntos contra el hambre</p>
-              <h3 className="fw-bold mb-0 text-balance">
-                Cada plato lleno es un
-              </h3>
-              <h1 className="display-4 fw-bold mb-3 text-balance" style={{marginTop: "-0.5rem"}}>
-                <span className="text-green-dark">momento compartido</span>.
-              </h1>
+              <p className="mqa-hero-eyebrow mb-3">Juntos contra la desigualdad</p>
               <h3 className="fw-bold mb-0 text-balance">
                 Cada clase es una
               </h3>
               <h1 className="display-4 fw-bold mb-3 text-balance" style={{marginTop: "-0.5rem"}}>
                 <span className="text-green-dark">historia que cambia</span>.
+              </h1>
+              <h3 className="fw-bold mb-0 text-balance">
+                Cada plato lleno es un 
+              </h3>
+              <h1 className="display-4 fw-bold mb-3 text-balance" style={{marginTop: "-0.5rem"}}>
+                <span className="text-green-dark">momento compartido</span>.
               </h1>
               <p className="fs-5 text-muted mb-4 text-pretty" style={{ maxWidth: 520 }}>
                 Somos Raíces de la República, una ONG que lucha por los derechos de los niños en nuestras comunidades. Con tu ayuda, llevamos dignidad y futuro a quienes más lo necesitan.
@@ -103,15 +103,15 @@ export default function Home() {
               <h2 className="fw-bold mb-3 text-balance">Clases hoy, oportunidades para mañana</h2>
               <p className="text-muted mb-4 text-pretty">
                 No solo repartimos alimentos: acompañamos a los niños con actividades,
-                apoyo social y formación para que puedan salir adelante por sí mismas. Creemos en una ayuda
+                apoyo social y formación para que puedan salir adelante por sí mismos. Creemos en una ayuda
                 que devuelve la dignidad y abre caminos.
               </p>
               <ul className="list-unstyled d-flex flex-column gap-3 mb-0">
                 {[
-                  { icon: <BowlIcon size={22} />, t: "Comedores y reparto de alimentos frescos." },
-                  { icon: <LeafIcon size={22} />, t: "Actividades, juegos y cine en grupo." },
-                  { icon: <EducationIcon size={22} />, t: "Formación en inglés, manualidades y karate." },
+                  { icon: <EducationIcon size={22} />, t: "Apoyo escolar en lengua, matemática y geografía, alfabetización y manualidades." },
                   { icon: <VolunteerIcon size={22} />, t: "Acompañamiento social a cada familia." },
+                  { icon: <LeafIcon size={22} />, t: "Actividades, juegos y cine en grupo." },
+                  { icon: <BowlIcon size={22} />, t: "Comedor, reparto de alimentos y ropa." },
                 ].map((item, i) => (
                   <li key={i} className="d-flex align-items-center gap-3">
                     <span className="mqa-icon-badge flex-shrink-0" style={{ width: 44, height: 44 }}>

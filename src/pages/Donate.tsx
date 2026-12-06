@@ -1,8 +1,20 @@
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Link } from "react-router-dom"
 import { CheckIcon, HeartIcon, CopyIcon } from "../components/Icons"
 
 type Mode = "transferencia" | "fisica"
+
+type TurnstileApi = {
+  render: (el: HTMLElement, opts: { sitekey: string; appearance?: string }) => string
+  reset: (id?: string) => void
+  remove: (id?: string) => void
+}
+
+function getTurnstile() {
+  return (window as unknown as { turnstile?: TurnstileApi }).turnstile
+}
+
+const CBU = "0140135201505905541182"
 
 const itemTypes = [
   { id: "alimentos", label: "Alimentos", hint: "No perecederos, enlatados" },
@@ -11,8 +23,8 @@ const itemTypes = [
 ]
 
 const bankDetails = [
-  { label: "Beneficiario", value: "ASOCIACION CIVIL SIN FINES DE LUCRO RAICES DE LA REPUBLICA" },
-  { label: "CBU", value: "111111111111111111111111111111" },
+  { label: "Denominación", value: "Asociación civil sin fines de lucro Raíces de la República" },
+  { label: "CBU", value: CBU },
   { label: "ALIAS", value: "RAICES33BIS" },
   { label: "Concepto", value: "Donación + tu nombre" },
 ]
@@ -23,6 +35,34 @@ export default function Donate() {
   const [form, setForm] = useState({ nombre: "", email: "", detalle: "", mensaje: "" })
   const [submitted, setSubmitted] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [sending, setSending] = useState(false)
+  const [error, setError] = useState("")
+  const turnstileRef = useRef<HTMLDivElement>(null)
+  const turnstileId = useRef<string | undefined>(undefined)
+
+  // Dibuja el widget de Turnstile solo mientras el formulario está visible
+  useEffect(() => {
+    if (mode !== "fisica" || submitted) return
+
+    const intervalo = setInterval(() => {
+      const turnstile = getTurnstile()
+      if (turnstile && turnstileRef.current) {
+        clearInterval(intervalo)
+        turnstileId.current = turnstile.render(turnstileRef.current, {
+          sitekey: "0x4AAAAAAFkZgixV7kpcwTIB",
+          appearance: "interaction-only",
+        })
+      }
+    }, 200)
+
+    return () => {
+      clearInterval(intervalo)
+      if (turnstileId.current) {
+        getTurnstile()?.remove(turnstileId.current)
+        turnstileId.current = undefined
+      }
+    }
+  }, [mode, submitted])
 
   function toggleItem(id: string) {
     setSelectedItems((prev) =>
@@ -30,14 +70,52 @@ export default function Donate() {
     )
   }
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault()
-    setSubmitted(true)
-    window.scrollTo({ top: 0, behavior: "smooth" })
+    if (sending) return
+
+    const datos = new FormData(e.currentTarget)
+    if (!datos.get("cf-turnstile-response")) {
+      setError("Espera un momento a que termine la verificación e inténtalo de nuevo.")
+      return
+    }
+
+    datos.set("nombre", form.nombre)
+    datos.set("email", form.email)
+    datos.set("detalle", form.detalle)
+    datos.set("mensaje", form.mensaje)
+    datos.set(
+      "tipos",
+      itemTypes
+        .filter((t) => selectedItems.includes(t.id))
+        .map((t) => t.label)
+        .join(", "),
+    )
+
+    setSending(true)
+    setError("")
+
+    try {
+      const respuesta = await fetch("https://formspree.io/f/mzeedpaj", {
+        method: "POST",
+        headers: { Accept: "application/json" },
+        body: datos,
+      })
+
+      if (!respuesta.ok) throw new Error("Error al enviar")
+
+      setSubmitted(true)
+      window.scrollTo({ top: 0, behavior: "smooth" })
+    } catch {
+      setError("No pudimos enviar tu intención. Inténtalo nuevamente en unos minutos.")
+    } finally {
+      setSending(false)
+      getTurnstile()?.reset(turnstileId.current)
+    }
   }
 
   function copyIban() {
-    navigator.clipboard?.writeText("ES91 2100 0418 4502 0005 1332").then(() => {
+    navigator.clipboard?.writeText(CBU).then(() => {
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     })
@@ -45,8 +123,9 @@ export default function Donate() {
 
   function resetAll() {
     setSubmitted(false)
+    setError("")
     setForm({ nombre: "", email: "", detalle: "", mensaje: "" })
-    setSelectedItems(["alimentos"])
+    setSelectedItems([])
   }
 
   if (submitted) {
@@ -55,7 +134,7 @@ export default function Donate() {
       .map((t) => t.label.toLowerCase())
     const itemsText =
       items.length > 1
-        ? `${items.slice(0, -1).join(", ")} y ${items[items.length - 1]}`
+        ? `${items.slice(0, -1).join(", ")} ${items[items.length - 1] === "insumos" ? "e" : "y"} ${items[items.length - 1]}`
         : items[0] || "insumos"
 
     return (
@@ -166,7 +245,7 @@ export default function Donate() {
                     {copied ? "CBU copiado" : "Copiar CBU"}
                   </button>
                   <p className="text-muted small text-center mt-3 mb-0">
-                    Estos datos bancarios son de demostración. No se procesan pagos reales.
+                    Gracias por formar parte del cambio.
                   </p>
                 </div>
               )}
@@ -174,7 +253,7 @@ export default function Donate() {
               {/* Option B: physical donation intent */}
               {mode === "fisica" && (
                 <form className="mqa-card p-4 p-md-5" onSubmit={handleSubmit}>
-                  <h2 className="h4 fw-bold mb-2">Donación de alimentos, ropa o insumos</h2>
+                  <h2 className="h4 fw-bold">Donación de alimentos, ropa o insumos</h2>
                   <p className="text-muted text-pretty mb-4">
                     Contanos qué te gustaría donar y nos ponemos en contacto con vos para coordinar la entrega o recogida.
                   </p>
@@ -208,6 +287,8 @@ export default function Donate() {
                         placeholder="Ej.: 10 kg de arroz y pasta, 2 bolsas de ropa de invierno..."
                         value={form.detalle}
                         onChange={(e) => setForm({ ...form, detalle: e.target.value })}
+                        required
+                        disabled={sending}
                       />
                     </div>
                     <div className="col-md-6">
@@ -221,6 +302,7 @@ export default function Donate() {
                         required
                         value={form.nombre}
                         onChange={(e) => setForm({ ...form, nombre: e.target.value })}
+                        disabled={sending}
                       />
                     </div>
                     <div className="col-md-6">
@@ -234,6 +316,7 @@ export default function Donate() {
                         required
                         value={form.email}
                         onChange={(e) => setForm({ ...form, email: e.target.value })}
+                        disabled={sending}
                       />
                     </div>
                     <div className="col-12">
@@ -247,17 +330,45 @@ export default function Donate() {
                         placeholder="Deja un mensaje de aliento"
                         value={form.mensaje}
                         onChange={(e) => setForm({ ...form, mensaje: e.target.value })}
+                        disabled={sending}
                       />
                     </div>
                   </div>
 
+                  {/* Campo trampa contra bots */}
+                  <input
+                    type="text"
+                    name="_gotcha"
+                    style={{ display: "none" }}
+                    tabIndex={-1}
+                    autoComplete="off"
+                    aria-hidden="true"
+                  />
+
+                  {/* Widget de Cloudflare Turnstile */}
+                  <div ref={turnstileRef} className="mt-3" />
+
                   <button
                     type="submit"
                     className="btn btn-amber btn-lg w-100 mt-4 d-inline-flex align-items-center justify-content-center gap-2"
-                    disabled={selectedItems.length === 0}
+                    disabled={selectedItems.length === 0 || sending}
                   >
-                    <HeartIcon size={20} /> Enviar intención de donación
+                    {sending ? (
+                      <>
+                        <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true" />
+                        Enviando...
+                      </>
+                    ) : (
+                      <>
+                        <HeartIcon size={20} /> Enviar intención de donación
+                      </>
+                    )}
                   </button>
+                  {error && (
+                    <p className="text-danger small text-center mt-3 mb-0" role="alert">
+                      {error}
+                    </p>
+                  )}
                   <p className="text-muted small text-center mt-3 mb-0">
                     Nos pondremos en contacto para coordinar la entrega o recogida.
                   </p>
@@ -268,33 +379,14 @@ export default function Donate() {
             {/* Aside impact */}
             <div className="col-lg-4">
               {mode === "fisica" && (
-              <div className="mqa-card h-auto p-4 mb-4">
-                <h3 className="h5 fw-bold mb-3">Tu impacto</h3>
-                <ul className="list-unstyled d-flex flex-column gap-3 mb-0">
-                  {[
-                    "Una bolsa de alimentos es comida para los niños por una semana.",
-                    "Ropa de abrigo es calor para quienes pasan el invierno en situaciones vulnerables.",
-                    "Zapatillas son un paso más para quienes buscan salir adelante.",
-                    "Insumos es dignidad para las personas vulnerables.",
-                  ].map((t, i) => (
-                    <li key={i} className="d-flex gap-2">
-                      <span className="text-green-dark flex-shrink-0">
-                        <CheckIcon size={20} />
-                      </span>
-                      <span className="small">{t}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              )}
-              {mode === "transferencia" && (
-                <div className="mqa-card h-auto p-4 mb-4">
+                <div className="mqa-card h-auto p-4 mb-4 mt-5">
                   <h3 className="h5 fw-bold mb-3">Tu impacto</h3>
                   <ul className="list-unstyled d-flex flex-column gap-3 mb-0">
                     {[
-                      "$15.000 es comida para una familia una semana.",
-                      "$30.000 es alimentación de un niño durante un mes.",
-                      "$60.000 es un comedor comunitario funcionando un día entero.",
+                      "Una bolsa de alimentos es comida para los niños por una semana.",
+                      "Ropa de abrigo es calor para quienes pasan el invierno en situaciones vulnerables.",
+                      "Zapatillas son un paso más para quienes buscan salir adelante.",
+                      "Insumos es dignidad para las personas vulnerables.",
                     ].map((t, i) => (
                       <li key={i} className="d-flex gap-2">
                         <span className="text-green-dark flex-shrink-0">
@@ -306,7 +398,26 @@ export default function Donate() {
                   </ul>
                 </div>
               )}
-              {/* Aside impact */}
+              {mode === "transferencia" && (
+                <div className="mqa-card h-auto p-4 mb-4">
+                  <h3 className="h5 fw-bold mb-3">Tu impacto</h3>
+                  <ul className="list-unstyled d-flex flex-column gap-3 mb-0">
+                    {[
+                      "$10.000 es el alimento de un niño una jornada de Sábado.",
+                      "$40.000 es el alimento de un niño durante un mes de jornadas de Sábados.",
+                      "$300.000 es el alimento para una jornada de Sábado para todos los niños.",
+                    ].map((t, i) => (
+                      <li key={i} className="d-flex gap-2">
+                        <span className="text-green-dark flex-shrink-0">
+                          <CheckIcon size={20} />
+                        </span>
+                        <span className="small">{t}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {/* Aside transparency */}
               <div className="mqa-card h-auto p-4" style={{ background: "var(--mqa-green-dark)" }}>
                 <p className="mb-2 fw-bold text-white">Transparencia total</p>
                 <p className="small mb-0" style={{ color: "#e9f0ea" }}>

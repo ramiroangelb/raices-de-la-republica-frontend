@@ -5,7 +5,6 @@ import Footer from "./components/Footer"
 import Home from "./pages/Home"
 import About from "./pages/About"
 import Donate from "./pages/Donate"
-import ControlPanel from "./pages/ControlPanel"
 import NotFound from "./pages/NotFound"
 
 function ScrollToTop() {
@@ -28,7 +27,6 @@ export default function App() {
             <Route path="/donar" element={<Donate />} />
             <Route path="*" element={<NotFound />} />
           </Route>
-          <Route path="/adminpanel" element={<ControlPanel />} />
         </Routes>
       </main>
       <Footer />
